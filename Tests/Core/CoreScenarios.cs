@@ -12,6 +12,7 @@ namespace DeadBay.Core.Tests
             scenarios.CheckPumpTelegraph();
             scenarios.CheckPumpRestart();
             scenarios.CheckWorkingPumpAcrossHallTransition();
+            scenarios.CheckValveSequence();
             scenarios.CheckOrderedCabinets();
             scenarios.CheckTerminalStates();
             scenarios.CheckRestartClearsProgress();
@@ -19,7 +20,7 @@ namespace DeadBay.Core.Tests
             scenarios.CheckHearingBySeparationAndMasking();
             scenarios.CheckStateChangeNotification();
 
-            Console.WriteLine("Passed 9 Dead Bay core scenarios.");
+            Console.WriteLine("Passed 10 Dead Bay core scenarios.");
         }
 
         private void CheckPumpTelegraph()
@@ -54,10 +55,39 @@ namespace DeadBay.Core.Tests
             StationRun run = new StationRun();
             run.TryStartPump(0);
             run.Tick(1.5f);
-            Expect(run.TryCompleteHall(0), "A running pump should enable the control cabinet.");
+            ConfirmValves(run, 0);
+            Expect(run.TryCompleteHall(0), "A running pump and aligned flow should enable the control cabinet.");
             Expect(run.IsPumpMasking(0), "Completing the cabinet should let the current cycle finish naturally.");
             run.Tick(18f);
             Expect(run.GetPumpPhase(0) == PumpPhase.Idle, "Completed halls must still advance their active cycles.");
+        }
+
+        private void CheckValveSequence()
+        {
+            StationRun run = new StationRun();
+            Expect(run.GetValveRequirement(0) == 2, "Two lines feed the intake.");
+            Expect(run.GetValveRequirement(1) == 3 && run.GetValveRequirement(2) == 3,
+                "The next halls each contain three valves.");
+            Expect(run.TryConfirmValve(0, 0) == false, "The intake line is dry before the pump starts.");
+            run.TryStartPump(0);
+            run.Tick(1.5f);
+            Expect(run.TryConfirmValve(0, 1) == false, "The intake valves have a service sequence.");
+            Expect(run.TryConfirmValve(1, 0) == false, "The future hall should be locked.");
+            Expect(run.TryConfirmValve(0, 0), "The first intake valve should be accepted.");
+            Expect(run.TryConfirmValve(0, 0) == false, "Reusing the first valve must preserve progress.");
+            Expect(run.GetValveProgress(0) == 1, "Only the first intake valve should be open.");
+            Expect(run.TryCompleteHall(0) == false, "A partially primed line cannot arm the relay.");
+            run.Tick(20f);
+            Expect(run.TryConfirmValve(0, 1), "The quiet route must stay valid after the window expires.");
+            Expect(run.TryCompleteHall(0), "Both intake valves should enable the relay.");
+        }
+
+        private void ConfirmValves(StationRun run, int hall)
+        {
+            for (int order = 0; order < run.GetValveRequirement(hall); order++)
+            {
+                Expect(run.TryConfirmValve(hall, order), "The next valve should be operable.");
+            }
         }
 
         private void CheckOrderedCabinets()
@@ -69,6 +99,7 @@ namespace DeadBay.Core.Tests
             run.TryStartPump(0);
             Expect(run.TryCompleteHall(0) == false, "The warning is not enough to power the cabinet yet.");
             run.Tick(20f);
+            ConfirmValves(run, 0);
             Expect(run.TryCompleteHall(0), "The long route must allow completion after the sound window expires.");
             Expect(run.IsHallComplete(0) && run.CurrentHall == 1, "The next hall should become the assignment.");
             Expect(run.TryCompleteHall(0) == false, "Reusing a completed cabinet cannot advance progress.");
@@ -83,6 +114,7 @@ namespace DeadBay.Core.Tests
             {
                 Expect(completedRun.TryStartPump(hall), "The assigned pump should respond.");
                 completedRun.Tick(2f);
+                ConfirmValves(completedRun, hall);
                 Expect(completedRun.TryCompleteHall(hall), "The assigned cabinet should be operable.");
             }
 
@@ -102,8 +134,11 @@ namespace DeadBay.Core.Tests
             StationRun run = new StationRun();
             run.TryStartPump(0);
             run.Tick(2f);
+            ConfirmValves(run, 0);
             run.TryCompleteHall(0);
             run.TryStartPump(1);
+            run.Tick(2f);
+            Expect(run.TryConfirmValve(1, 0), "The second hall should be partially restored.");
             run.Catch();
             run.Restart();
             Expect(run.Status == RunStatus.Running, "Restart should resume gameplay.");
@@ -111,6 +146,8 @@ namespace DeadBay.Core.Tests
             Expect(run.IsHallComplete(0) == false, "Restart must clear the already-completed cabinet.");
             Expect(run.TryCompleteHall(0) == false, "Restart must clear the remembered pump start.");
             Expect(run.GetPumpPhase(1) == PumpPhase.Idle, "Restart must reset an earlier pump cycle.");
+            Expect(run.GetValveProgress(0) == 0 && run.GetValveProgress(1) == 0,
+                "Restart must clear complete and partial valve progress.");
         }
 
         private void CheckHearingBySurfaceAndPace()

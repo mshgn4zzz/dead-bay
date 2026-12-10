@@ -10,8 +10,11 @@ namespace DeadBay.Application
         private const float IntakeMaskingDuration = 8f;
         private const float SettlingMaskingDuration = 10f;
         private const float DischargeMaskingDuration = 12f;
+        private const int IntakeValveRequirement = 2;
+        private const int ProcessValveRequirement = 3;
 
         private readonly PumpCycle[] _pumps;
+        private readonly int[] _valveProgress = new int[HallCount];
         private int _completedHallCount;
 
         public StationRun()
@@ -60,6 +63,42 @@ namespace DeadBay.Application
             return hall < _completedHallCount;
         }
 
+        public int GetValveRequirement(int hall)
+        {
+            ValidateHall(hall);
+            if (hall == 0)
+            {
+                return IntakeValveRequirement;
+            }
+
+            return ProcessValveRequirement;
+        }
+
+        public int GetValveProgress(int hall)
+        {
+            ValidateHall(hall);
+            return _valveProgress[hall];
+        }
+
+        public bool CanCompleteHall(int hall)
+        {
+            return CanOperateHall(hall) && _pumps[hall].HasMasked
+                && _valveProgress[hall] == GetValveRequirement(hall);
+        }
+
+        public bool TryConfirmValve(int hall, int order)
+        {
+            if (CanOperateHall(hall) == false || _pumps[hall].HasMasked == false
+                || order != _valveProgress[hall] || order >= GetValveRequirement(hall))
+            {
+                return false;
+            }
+
+            _valveProgress[hall]++;
+            Changed?.Invoke();
+            return true;
+        }
+
         public bool TryStartPump(int hall)
         {
             if (CanOperateHall(hall) == false || _pumps[hall].TryStart() == false)
@@ -73,7 +112,7 @@ namespace DeadBay.Application
 
         public bool TryCompleteHall(int hall)
         {
-            if (CanOperateHall(hall) == false || _pumps[hall].HasMasked == false)
+            if (CanCompleteHall(hall) == false)
             {
                 return false;
             }
@@ -119,6 +158,7 @@ namespace DeadBay.Application
                 pump.Reset();
             }
 
+            Array.Clear(_valveProgress, 0, _valveProgress.Length);
             _completedHallCount = 0;
             CurrentHall = 0;
             Status = RunStatus.Running;
