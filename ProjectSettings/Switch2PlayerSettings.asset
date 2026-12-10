@@ -48,7 +48,7 @@ MonoBehaviour:
   m_EnableNxLegacyTextureLayout: 0
   m_ExperimentalNvnDeviceInitializeDlssFlag: 0
   m_CompilerFlags:
-  -
+  - ''
   m_NMETAOverride:
   m_ScreenResolutionBehavior: 2
   m_NativeFsCacheSize: 32
