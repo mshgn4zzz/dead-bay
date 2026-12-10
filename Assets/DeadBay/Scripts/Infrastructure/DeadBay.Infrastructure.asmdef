@@ -1,0 +1,5 @@
+{
+  "name": "DeadBay.Infrastructure",
+  "rootNamespace": "DeadBay.Infrastructure",
+  "references": ["DeadBay.Domain", "DeadBay.Application", "DeadBay.Presentation", "Unity.InputSystem", "Unity.RenderPipelines.Universal.Runtime", "VContainer", "UniTask"]
+}

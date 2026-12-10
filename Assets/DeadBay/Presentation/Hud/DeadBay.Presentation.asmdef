@@ -1,0 +1,5 @@
+{
+    "name": "DeadBay.Presentation",
+    "rootNamespace": "DeadBay.Presentation",
+    "references": ["UnityEngine.UI"]
+}
