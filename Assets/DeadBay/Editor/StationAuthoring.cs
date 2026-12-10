@@ -79,6 +79,7 @@ namespace DeadBay.Editor
                 Object.DestroyImmediate(item.GetComponent<Collider>());
             }
 
+            MarkVisibility(transform, layer);
             return transform;
         }
 
@@ -145,6 +146,7 @@ namespace DeadBay.Editor
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             _world = new GameObject("Port 17 • Pumping Station").transform;
             BuildMaterials();
+            PreparePlacards();
             ConfigureLighting();
             BuildEntry();
             for (int hall = 0; hall < 3; hall++)
@@ -153,6 +155,7 @@ namespace DeadBay.Editor
             }
 
             BuildRadioRoom();
+            BuildVisibilityVolume();
             FieldPlayer player = BuildPlayer();
             StationListener creature = BuildCreature();
             StationAudio audio = BuildSound(player);
@@ -203,6 +206,12 @@ namespace DeadBay.Editor
             material.SetFloat("_Wetness", humidity);
             material.SetFloat("_Roughness", roughness);
             material.SetFloat("_Water", 0f);
+            Texture2D surfaceField = AssetDatabase.LoadAssetAtPath<Texture2D>(
+                Root + "/Art/Textures/StationSurfaceField.png");
+            if (surfaceField != null)
+            {
+                material.SetTexture("_SurfaceField", surfaceField);
+            }
             return material;
         }
 
@@ -225,52 +234,6 @@ namespace DeadBay.Editor
             material.SetFloat("_Smoothness", 0.34f);
             material.EnableKeyword("_EMISSION");
             return material;
-        }
-
-        private void ConfigureLighting()
-        {
-            RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientLight = ReadColor("555e62");
-            RenderSettings.ambientIntensity = 0.72f;
-            RenderSettings.reflectionIntensity = 0.42f;
-            RenderSettings.fog = true;
-            RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogColor = ReadColor("303631");
-            RenderSettings.fogDensity = 0.025f;
-
-            string path = Root + "/Art/Station Grade.asset";
-            VolumeProfile profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(path);
-            if (profile == null)
-            {
-                profile = ScriptableObject.CreateInstance<VolumeProfile>();
-                AssetDatabase.CreateAsset(profile, path);
-
-                Bloom bloom = profile.Add<Bloom>(true);
-                bloom.threshold.Override(0.88f);
-                bloom.intensity.Override(0.28f);
-                bloom.scatter.Override(0.52f);
-
-                Vignette vignette = profile.Add<Vignette>(true);
-                vignette.intensity.Override(0.17f);
-                vignette.smoothness.Override(0.46f);
-
-                ColorAdjustments grade = profile.Add<ColorAdjustments>(true);
-                grade.postExposure.Override(0.35f);
-                grade.contrast.Override(11f);
-                grade.saturation.Override(-21f);
-
-                FilmGrain grain = profile.Add<FilmGrain>(true);
-                grain.type.Override(FilmGrainLookup.Thin1);
-                grain.intensity.Override(0.17f);
-                grain.response.Override(0.68f);
-
-                Tonemapping tonemapping = profile.Add<Tonemapping>(true);
-                tonemapping.mode.Override(TonemappingMode.Neutral);
-            }
-
-            Volume volume = Group("Global Grade", _world, Vector3.zero).gameObject.AddComponent<Volume>();
-            volume.isGlobal = true;
-            volume.sharedProfile = profile;
         }
 
         private void Label(string copy, Transform parent, Vector3 position, float size, Color color,

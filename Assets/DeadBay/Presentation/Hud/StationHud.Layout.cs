@@ -1,10 +1,21 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 namespace DeadBay.Presentation.Hud
 {
     public partial class StationHud
     {
+        private const float ReferenceWidth = 1920f;
+        private const float ReferenceHeight = 1080f;
+        private const float TitleLeft = 104f;
+        private const float TaskLeft = 66f;
+        private const float TaskTop = -52f;
+        private const float PromptTop = -292f;
+        private const float PromptHeight = 47f;
+        private const float KeyWidth = 88f;
+        private const float ActionInset = 112f;
+
         private static string FormatHall(int hall)
         {
             return $"ОТСЕК {Mathf.Clamp(hall, 1, 3):00} / 03";
@@ -17,28 +28,28 @@ namespace DeadBay.Presentation.Hud
             Canvas canvas = _canvasRoot.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 20;
-
-            UnityEngine.UI.CanvasScaler scaler = _canvasRoot.AddComponent<UnityEngine.UI.CanvasScaler>();
-            scaler.uiScaleMode = UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.matchWidthOrHeight = 1f;
+            CanvasScaler scaler = _canvasRoot.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(ReferenceWidth, ReferenceHeight);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
 
             RectTransform root = (RectTransform)_canvasRoot.transform;
+            BuildCover(root);
             RectTransform shading = AddRect("Dimming", root);
             Stretch(shading);
-            _sceneShade = shading.gameObject.AddComponent<UnityEngine.UI.RawImage>();
+            _sceneShade = shading.gameObject.AddComponent<RawImage>();
             _sceneShade.material = _dimmingMaterial;
             _sceneShade.raycastTarget = false;
 
-            RectTransform gameplay = AddRect("Gameplay", root);
+            RectTransform gameplay = AddRect("Instruments", root);
             Stretch(gameplay);
             _gameplay = AddGroup(gameplay);
             BuildGameplay(gameplay);
 
-            RectTransform overlay = AddRect("Dispatch overlay", root);
+            RectTransform overlay = AddRect("Emergency dispatch", root);
             Stretch(overlay);
             _overlay = AddGroup(overlay);
-            _overlayContent = AddRect("Dispatch content", overlay);
+            _overlayContent = AddRect("Dispatch typesetting", overlay);
             Stretch(_overlayContent);
             BuildOverlay(_overlayContent);
         }
@@ -46,11 +57,13 @@ namespace DeadBay.Presentation.Hud
         private void BuildGameplay(RectTransform gameplay)
         {
             Vector2 topLeft = new Vector2(0f, 1f);
-            _taskRoot = AddRect("Current task", gameplay, topLeft, topLeft, 62f, -60f, 603f, 130f);
+            _taskRoot = AddRect("Current task", gameplay, topLeft, topLeft, TaskLeft, TaskTop, 632f, 112f);
             _taskGroup = AddGroup(_taskRoot);
-            AddBlock("Task mark", _taskRoot, topLeft, -10f, -6f, 2f, 44f, _amber);
-            _taskLocation = AddText("Hall", _taskRoot, topLeft, 0f, 0f, 285f, 31f, 24, _monoFont, _amber);
-            _taskObjective = AddText("Objective", _taskRoot, topLeft, 0f, -34f, 590f, 96f, 32, _displayFont, _paper);
+            _taskBacking = AddBlock("Task backing", _taskRoot, topLeft, -13f, 9f, 260f, 100f,
+                new Color32(16, 20, 20, 198)).rectTransform;
+            _taskLocation = AddText("Hall", _taskRoot, topLeft, 0f, 0f, 290f, 26f, 21, _monoFont, _amber);
+            AddBlock("Instrument rule", _taskRoot, topLeft, 0f, -31f, 41f, 2f, _amber);
+            _taskObjective = AddText("Objective", _taskRoot, topLeft, 0f, -44f, 610f, 74f, 34, _displayFont, _paper);
             _taskObjective.horizontalOverflow = HorizontalWrapMode.Wrap;
             _taskObjective.alignment = TextAnchor.UpperLeft;
             AddShadow(_taskLocation);
@@ -58,13 +71,15 @@ namespace DeadBay.Presentation.Hud
 
             Vector2 center = new Vector2(0.5f, 0.5f);
             _reticle = AddBlock("Sight", gameplay, center, -2f, 2f, 4f, 4f, _paper);
-            _promptRoot = AddRect("Interaction", gameplay, center, center, 0f, -72f, 288f, 48f);
+
+            _promptRoot = AddRect("Interaction", gameplay, center, center, 0f, PromptTop, 288f, PromptHeight);
             _promptGroup = AddGroup(_promptRoot);
-            RectTransform promptSurface = AddRect("Prompt backing", _promptRoot);
-            Stretch(promptSurface);
-            AddImage(promptSurface, _ink);
+            RectTransform surface = AddRect("Interaction glass", _promptRoot);
+            Stretch(surface);
+            AddImage(surface, new Color32(16, 20, 20, 229));
             Vector2 leftMiddle = new Vector2(0f, 0.5f);
-            AddKey(_promptRoot, leftMiddle, 9f, 16f, 34f, "E", _amber);
+            AddBlock("Interaction indicator", _promptRoot, leftMiddle, 0f, PromptHeight / 2f, 3f, PromptHeight, _amber);
+            AddOpenKey(_promptRoot, leftMiddle, 13f, 15f, 31f, "E");
             _promptMessage = AddText("Interaction verb", _promptRoot, leftMiddle, 56f, 20f, 540f, 40f, 23,
                 _displayFont, _paper);
 
@@ -73,91 +88,131 @@ namespace DeadBay.Presentation.Hud
 
         private void BuildMeter(RectTransform gameplay)
         {
-            Vector2 bottomRight = new Vector2(1f, 0f);
-            RectTransform meter = AddRect("Acoustics", gameplay, bottomRight, bottomRight, -62f, 59f, 260f, 94f);
+            RectTransform meter = AddRect("Acoustic instrument", gameplay, Vector2.zero, Vector2.zero,
+                TaskLeft, 52f, 272f, 97f);
             Vector2 topLeft = new Vector2(0f, 1f);
-            AddBlock("Meter backing", meter, topLeft, -12f, 6f, 284f, 106f, new Color32(14, 17, 18, 188));
-            _meterLabel = AddText("Sound state", meter, topLeft, 0f, 0f, 265f, 32f, 21, _monoFont, _paper);
+            AddBlock("Acoustic backing", meter, topLeft, -13f, 6f, 298f, 103f, new Color32(16, 20, 20, 210));
+            AddBlock("Acoustic divider", meter, topLeft, 0f, -64f, 272f, 1f, new Color32(207, 183, 142, 73));
+            _meterLabel = AddText("Acoustic state", meter, topLeft, 0f, -2f, 272f, 23f, 18, _monoFont, _paper);
             _meterLabel.text = "СЛЫШИМОСТЬ";
-            _meterSegments = new UnityEngine.UI.Image[MeterSegmentCount];
-            for (int index = 0; index < MeterSegmentCount; index++)
-            {
-                _meterSegments[index] = AddBlock($"Segment {index + 1}", meter, topLeft, index * 22f,
-                    -38f, 17f, 6f, _muted);
-            }
 
-            AddKey(meter, topLeft, 0f, -61f, 30f, "F", _muted, 25f, 17);
-            _flashlightLabel = AddText("Flashlight state", meter, topLeft, 42f, -61f, 218f, 25f, 18, _monoFont, _muted);
+            RectTransform scale = AddRect("Acoustic scale", meter, topLeft, topLeft, 0f, -31f, 272f, 22f);
+            _signal = scale.gameObject.AddComponent<StationSignal>();
+            _signal.raycastTarget = false;
+
+            _lamp = AddBlock("Lantern indicator", meter, topLeft, 1f, -79f, 6f, 6f, _muted);
+            _flashlightLabel = AddText("Flashlight state", meter, topLeft, 15f, -70f, 209f, 26f, 17,
+                _monoFont, _muted);
+            AddOpenKey(meter, topLeft, 242f, -70f, 30f, "F", 25f);
             UpdateFlashlightLabel(false);
         }
 
         private void BuildOverlay(RectTransform overlay)
         {
-            Vector2 lowerLeft = new Vector2(0f, 0f);
-            RectTransform dispatch = AddRect("Dispatch plate", overlay, lowerLeft, lowerLeft, 96f, 129f, 1030f, 700f);
-            _overlayRule = AddBlock("Dispatch mark", dispatch, lowerLeft, 0f, 561f, 54f, 4f, _amber);
+            Vector2 centerLeft = new Vector2(0f, 0.5f);
+            RectTransform dispatch = AddRect("Dispatch record", overlay, centerLeft, centerLeft,
+                TitleLeft, 7f, 990f, 684f);
+
             Vector2 topLeft = new Vector2(0f, 1f);
-            _overlayStatus = AddText("Dispatch state", dispatch, topLeft, 0f, -153f, 970f, 40f, 23,
-                _monoFont, _amber);
-            _overlayTitle = AddText("State title", dispatch, topLeft, -6f, -202f, 1030f, 315f, 130,
+            _titleBadge = AddBadge(dispatch, topLeft);
+            _overlayStatus = AddText("Dispatch state", dispatch, topLeft, 0f, 0f, 920f, 44f, 23, _monoFont, _amber);
+            _overlayRule = AddBlock("Dispatch rule", dispatch, topLeft, 0f, -51f, 65f, 2f, _amber);
+
+            _overlayTitle = AddText("Dispatch title", dispatch, topLeft, -7f, -85f, 990f, 318f, 138,
                 _displayFont, _paper);
-            _overlayTitle.alignment = TextAnchor.MiddleLeft;
-            _overlayTitle.lineSpacing = 0.91f;
-            _overlayMessage = AddText("Dispatch message", dispatch, topLeft, 0f, -532f, 760f, 67f, 27,
+            _overlayTitle.alignment = TextAnchor.UpperLeft;
+            _overlayTitle.lineSpacing = 0.87f;
+            _overlayMessage = AddText("Dispatch message", dispatch, topLeft, 1f, -412f, 693f, 105f, 29,
                 _monoFont, _paper);
             _overlayMessage.horizontalOverflow = HorizontalWrapMode.Wrap;
             _overlayMessage.alignment = TextAnchor.UpperLeft;
-            _actionKey = AddBlock("Action key", dispatch, topLeft, 0f, -626f, 91f, 44f, _amber);
-            _overlayKey = AddText("Key label", dispatch, topLeft, 0f, -626f, 91f, 44f, 21, _monoFont, _ink);
+
+            _dispatchAction = AddRect("Dispatch command", dispatch, topLeft, topLeft, 0f, -550f, 570f, 56f);
+            _actionKey = AddBlock("Dispatch keycap", _dispatchAction, topLeft, 0f, 0f, KeyWidth, 54f, _amber);
+            _overlayKey = AddText("Dispatch key", _dispatchAction, topLeft, 0f, 0f, KeyWidth, 54f, 21,
+                _monoFont, _ink);
             _overlayKey.alignment = TextAnchor.MiddleCenter;
-            _overlayAction = AddText("Primary action", dispatch, topLeft, 110f, -626f, 540f, 44f, 27,
+            _overlayAction = AddText("Dispatch action", _dispatchAction, topLeft, ActionInset, 0f, 444f, 54f, 28,
                 _displayFont, _paper);
 
-            RectTransform controls = AddRect("Keyboard controls", overlay, lowerLeft, lowerLeft, 96f, 48f, 1070f, 44f);
+            BuildControls(overlay);
+        }
+
+        private static GameObject AddBadge(RectTransform parent, Vector2 topLeft)
+        {
+            Texture2D sheet = Resources.Load<Texture2D>("DeadBayHud/BadgeSheet");
+            if (sheet == null)
+            {
+                return null;
+            }
+
+            RectTransform frame = AddRect("Station seal", parent, topLeft, topLeft, -2f, 4f, 49f, 49f);
+            RawImage image = frame.gameObject.AddComponent<RawImage>();
+            image.texture = sheet;
+            image.uvRect = new Rect(0.525f, 0.02f, 0.45f, 0.455f);
+            image.color = new Color32(228, 209, 178, 223);
+            image.raycastTarget = false;
+            return frame.gameObject;
+        }
+
+        private void BuildControls(RectTransform overlay)
+        {
+            Vector2 leftBottom = Vector2.zero;
+            Vector2 topLeft = new Vector2(0f, 1f);
+            RectTransform controls = AddRect("Shift controls", overlay, leftBottom, leftBottom,
+                TitleLeft, 56f, 1532f, 40f);
             _controls = controls.gameObject;
-            AddBlock("Instruction divider", controls, topLeft, 0f, 15f, 1050f, 1f, new Color32(220, 199, 168, 91));
-            AddInstruction(controls, 0f, 58f, "WASD", "Движение");
-            AddInstruction(controls, 185f, 67f, "SHIFT", "Бег");
-            AddInstruction(controls, 318f, 55f, "CTRL", "Тихий шаг");
-            AddInstruction(controls, 516f, 31f, "F", "Фонарь");
-            AddInstruction(controls, 657f, 31f, "E", "Взаимодействие");
-            RectTransform pauseControl = AddRect("Pause control", controls, topLeft, topLeft, 887f, 0f, 180f, 44f);
-            AddInstruction(pauseControl, 0f, 48f, "ESC", "Пауза");
-            _pauseControl = pauseControl.gameObject;
+            AddBlock("Instructions rule", controls, topLeft, 0f, 17f, 1542f, 1f, new Color32(207, 183, 142, 114));
+
+            AddInstruction(controls, 0f, 68f, "WASD", "Движение");
+            AddInstruction(controls, 234f, 85f, "SHIFT", "Бег");
+            AddInstruction(controls, 422f, 68f, "CTRL", "Тихий шаг");
+            AddInstruction(controls, 694f, 32f, "F", "Фонарь");
+            AddInstruction(controls, 868f, 32f, "E", "Взаимодействие");
+            RectTransform pause = AddRect("Pause instruction", controls, topLeft, topLeft, 1183f, 0f, 179f, 34f);
+            AddInstruction(pause, 0f, 57f, "ESC", "Пауза");
+            _pauseControl = pause.gameObject;
         }
 
         private void AddInstruction(RectTransform parent, float x, float keyWidth, string key, string action)
         {
             Vector2 topLeft = new Vector2(0f, 1f);
-            AddKey(parent, topLeft, x, 0f, keyWidth, key, _muted, 32f, 19);
-            UnityEngine.UI.Text label = AddText(action, parent, topLeft, x + keyWidth + 11f, 0f, 220f,
-                32f, 21, _monoFont, _muted);
+            AddOpenKey(parent, topLeft, x, 0f, keyWidth, key);
+            UnityEngine.UI.Text label = AddText(action, parent, topLeft, x + keyWidth + 12f, 0f, 218f,
+                32f, 21, _monoFont, _paper);
             label.text = action;
         }
 
         private void SetOverlayCopy(HudScreen screen, int hall)
         {
-            _pauseControl.SetActive(screen == HudScreen.Title);
-            float actionY = -626f;
-            if (screen == HudScreen.Paused)
+            bool isTitle = screen == HudScreen.Title;
+            _pauseControl.SetActive(isTitle);
+            if (_titleBadge != null)
             {
-                actionY = -474f;
+                _titleBadge.SetActive(isTitle);
+                float statusX = 0f;
+                if (isTitle)
+                {
+                    statusX = 64f;
+                }
+
+                _overlayStatus.rectTransform.anchoredPosition = new Vector2(statusX, 0f);
             }
 
-            _actionKey.rectTransform.anchoredPosition = new Vector2(0f, actionY);
-            _overlayKey.rectTransform.anchoredPosition = new Vector2(0f, actionY);
-            _overlayAction.rectTransform.anchoredPosition = new Vector2(110f, actionY);
+            _overlayTitle.fontSize = 138;
+            _dispatchAction.anchoredPosition = new Vector2(0f, -550f);
             switch (screen)
             {
                 case HudScreen.Title:
                     SetOverlay(
-                        "ПОДЗЕМНАЯ НАСОСНАЯ СТАНЦИЯ",
+                        "ПОРТ 17  /  НАСОСНАЯ СТАНЦИЯ",
                         "ГЛУХОЙ\nОТСЕК",
                         "За стеной кто-то повторяет ваши шаги.",
                         "ENTER", "Начать смену", _amber, true);
                     break;
 
                 case HudScreen.Paused:
+                    _dispatchAction.anchoredPosition = new Vector2(0f, -277f);
                     SetOverlay(
                         FormatHall(hall),
                         "ПАУЗА",
@@ -166,6 +221,7 @@ namespace DeadBay.Presentation.Hud
                     break;
 
                 case HudScreen.Caught:
+                    _overlayTitle.fontSize = 117;
                     SetOverlay(
                         "СИГНАЛ НЕ ПЕРЕДАН",
                         "СВЯЗЬ\nПРЕРВАНА",
@@ -174,8 +230,9 @@ namespace DeadBay.Presentation.Hud
                     break;
 
                 case HudScreen.Complete:
+                    _overlayTitle.fontSize = 127;
                     SetOverlay(
-                        "РАДИОРУБКА · КАНАЛ ОТКРЫТ",
+                        "РАДИОРУБКА  /  КАНАЛ ОТКРЫТ",
                         "СИГНАЛ\nПРИНЯТ",
                         "На поверхности услышали ваш вызов.",
                         "ENTER", "Начать снова", _amber, false);

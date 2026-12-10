@@ -55,7 +55,9 @@ Shader "Dead Bay/Drifting Mist"
 
             float MistHash(float3 cell)
             {
-                return frac(sin(dot(cell, float3(27.11, 89.23, 16.67))) * 43758.54);
+                float3 scrambled = frac(cell * float3(0.1031, 0.1030, 0.0973));
+                scrambled += dot(scrambled, scrambled.yzx + 33.33);
+                return frac((scrambled.x + scrambled.y) * scrambled.z);
             }
 
             float MistNoise(float3 coordinate)

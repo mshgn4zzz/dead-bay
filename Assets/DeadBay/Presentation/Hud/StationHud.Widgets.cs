@@ -101,21 +101,23 @@ namespace DeadBay.Presentation.Hud
             shadow.effectDistance = new Vector2(1f, -2f);
         }
 
-        private void AddKey(
+        private void AddOpenKey(
             RectTransform parent,
             Vector2 anchor,
             float x,
             float y,
             float width,
-            string label,
-            Color color,
-            float height = 32f,
-            int fontSize = 19)
+            string copy,
+            float height = 32f)
         {
-            AddBlock($"{label} keycap", parent, anchor, x, y, width, height, color);
-            UnityEngine.UI.Text key = AddText($"{label} label", parent, anchor, x, y, width, height, fontSize,
-                _monoFont, _ink);
-            key.text = label;
+            Color line = new Color32(228, 200, 154, 153);
+            AddBlock($"{copy} upper edge", parent, anchor, x, y, width, 1f, line);
+            AddBlock($"{copy} lower edge", parent, anchor, x, y - height, width, 1f, line);
+            AddBlock($"{copy} left edge", parent, anchor, x, y, 1f, height, line);
+            AddBlock($"{copy} right edge", parent, anchor, x + width, y, 1f, height, line);
+            UnityEngine.UI.Text key = AddText($"{copy} key", parent, anchor, x, y, width, height, 18,
+                _monoFont, _amber);
+            key.text = copy;
             key.alignment = TextAnchor.MiddleCenter;
         }
     }

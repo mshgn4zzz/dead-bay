@@ -25,6 +25,7 @@ namespace DeadBay.Editor
             }
 
             BuildBulkhead(root, 0.15f, entryHalfWidth);
+            BuildHallPlacards(root, hall, entryHalfWidth);
             BuildBulkhead(root, HallDepth - 0.15f, 2.64f);
             Transform exit = BuildSluice(root, 34.8f);
             BuildPump(root, hall, number);
@@ -33,6 +34,7 @@ namespace DeadBay.Editor
             BuildHallServices(root, hall);
             BuildValveRoute(root, hall);
             BuildIdentifyingProps(root, hall);
+            BuildSteamVent(root, hall);
             BuildConnector(root, hall);
         }
 
@@ -114,6 +116,11 @@ namespace DeadBay.Editor
                 float z = 4f + seam * 4.2f;
                 Box("Floor threshold", bridge, new Vector3(0f, 0.026f, z),
                     new Vector3(6.6f, 0.039f, 0.045f), _steel);
+            }
+
+            if (isWet == false)
+            {
+                BakeStationDecoration(bridge, "Intake Grate");
             }
 
             BuildMaintenanceBoard(root, new Vector3(-4.10f, 3.09f, 4.86f),
@@ -264,14 +271,16 @@ namespace DeadBay.Editor
 
             for (int side = -1; side <= 1; side += 2)
             {
+                Transform pipes = Group("Wall service pipes", root, Vector3.zero);
                 for (int line = 0; line < 3; line++)
                 {
                     float x = side * (8.96f - line * 0.36f);
                     float y = 4.74f - line * 0.365f;
-                    BuildPipeWithJoints(root, new Vector3(x, y, 0.42f), new Vector3(x, y, 34.67f),
+                    BuildPipeWithJoints(pipes, new Vector3(x, y, 0.42f), new Vector3(x, y, 34.67f),
                         0.10f + line * 0.038f, _rust, 3.85f);
                 }
 
+                BakeStationDecoration(pipes, $"Hall {hall + 1} Service {side}");
                 AddLight("Maintenance alcove bounce", root, new Vector3(side * 7.5f, 2.60f, 15.6f),
                     ReadColor("d4a36a"), 4.6f, 9.4f);
                 AddLight("Distant valve spill", root, new Vector3(side * 7.65f, 2.76f, 27.1f),

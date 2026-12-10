@@ -51,6 +51,7 @@ namespace DeadBay.Editor
                     break;
             }
 
+            BuildServiceDressing(root, hall);
             BuildLeak(root, new Vector3(1.8f, 4.65f, 13.27f), 1.28f, 6f);
             BuildLeak(root, new Vector3(-1.6f, 4.58f, 25.72f), 1.8f, 8.6f);
             AudioClip dripLoop = LoadNamedSound("Water", "basement_drips");

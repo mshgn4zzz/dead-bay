@@ -10,6 +10,7 @@ Shader "Dead Bay/Station Surface"
         _Scale ("Aggregate Scale", Float) = 2
         _Water ("Standing Water", Range(0, 1)) = 0
         _Fabric ("Fabric Weave", Range(0, 1)) = 0
+        [NoScaleOffset] _SurfaceField ("Patina Field", 2D) = "gray" {}
     }
 
     SubShader
@@ -48,6 +49,9 @@ Shader "Dead Bay/Station Surface"
                 half _Fabric;
             CBUFFER_END
 
+            TEXTURE2D(_SurfaceField);
+            SAMPLER(sampler_SurfaceField);
+
             struct Attributes
             {
                 float3 positionOS : POSITION;
@@ -61,28 +65,133 @@ Shader "Dead Bay/Station Surface"
                 float3 positionWS : TEXCOORD0;
                 half3 normalWS : TEXCOORD1;
                 half fogFactor : TEXCOORD2;
+                #if defined(_ADDITIONAL_LIGHTS_VERTEX)
+                    half3 vertexLighting : TEXCOORD3;
+                #endif
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
 
-            float Hash(float3 grid)
+            struct MaterialFinish
             {
-                grid = frac(grid * 0.1031);
-                grid += dot(grid, grid.yzx + 33.33);
-                return frac((grid.x + grid.y) * grid.z);
+                half3 albedo;
+                half metallic;
+                half smoothness;
+                half occlusion;
+                float height;
+            };
+
+            half4 ReadPatina(float3 world, half3 normal)
+            {
+                float3 p = world * (_Scale * 0.095);
+                half3 weights = normal * normal;
+                weights *= weights;
+                weights /= dot(weights, half3(1, 1, 1));
+
+                half4 side = SAMPLE_TEXTURE2D(_SurfaceField, sampler_SurfaceField, p.zy);
+                half4 ground = SAMPLE_TEXTURE2D(_SurfaceField, sampler_SurfaceField, p.xz + float2(0.13, 0.27));
+                half4 end = SAMPLE_TEXTURE2D(_SurfaceField, sampler_SurfaceField, p.xy + float2(0.38, 0.61));
+                return side * weights.x + ground * weights.y + end * weights.z;
             }
 
-            float Noise(float3 position)
+            float ReadJoint(float grid, float width, float footprint)
             {
-                float3 cell = floor(position);
-                float3 t = frac(position);
-                t = t * t * (3.0 - 2.0 * t);
-                float4 low = float4(Hash(cell), Hash(cell + float3(1, 0, 0)),
-                    Hash(cell + float3(0, 1, 0)), Hash(cell + float3(1, 1, 0)));
-                float4 high = float4(Hash(cell + float3(0, 0, 1)), Hash(cell + float3(1, 0, 1)),
-                    Hash(cell + float3(0, 1, 1)), Hash(cell + float3(1, 1, 1)));
-                float4 edges = lerp(low, high, t.z);
-                return lerp(lerp(edges.x, edges.y, t.x), lerp(edges.z, edges.w, t.x), t.y);
+                float distance = abs(frac(grid + 0.5) - 0.5);
+                return 1.0 - smoothstep(width, width + max(footprint, width), distance);
+            }
+
+            half ReadFormwork(float3 world, half3 normal)
+            {
+                const float CourseHeight = 0.81;
+                const float PanelWidth = 2.45;
+                float course = (world.y + 0.037) / CourseHeight;
+                float edgeU = dot(world.xz, float2(1.0, 1.0)) / PanelWidth;
+                float alternating = frac(floor(course + 0.5) * 0.5);
+                float horizontal = ReadJoint(course, 0.006, fwidth(course));
+                float vertical = ReadJoint(edgeU + alternating, 0.002, fwidth(edgeU));
+                half front = smoothstep(0.35, 0.86, 1.0 - abs(normal.y));
+                half mortar = 1.0 - saturate(_Metal * 5.0 + _Fabric);
+                half resolved = 1.0 - smoothstep(0.025, 0.13, fwidth(course) + fwidth(edgeU));
+                return max(horizontal, vertical * 0.58) * front * mortar * resolved;
+            }
+
+            MaterialFinish ReadSolidFinish(float3 world, half3 normal)
+            {
+                half4 field = ReadPatina(world, normal);
+                half formwork = ReadFormwork(world, normal);
+                half settling = 0.28 * (1.0 - smoothstep(0.0, 2.0, world.y));
+                half wetness = smoothstep(0.43, 0.81, field.r * 0.49 + field.g * 0.35 + settling + _Wetness * 0.47);
+                half runoff = smoothstep(0.48, 0.77, field.g + field.r * 0.15);
+                half corrosion = smoothstep(0.42, 0.83, field.r * 0.48 + field.g * 0.39 + field.a * 0.23);
+                half weathering = lerp(saturate(0.23 * runoff + 0.17 * field.r), corrosion, _Metal);
+
+                MaterialFinish finish;
+                finish.albedo = lerp(_BaseColor.rgb, _StainColor.rgb, weathering);
+                finish.albedo *= 0.78 + 0.34 * field.r + 0.23 * (field.b - 0.5) - 0.18 * formwork;
+                finish.albedo *= 1.0 - wetness * 0.39;
+                finish.height = (field.b * 0.0029 + field.a * 0.0016 - formwork * 0.0030)
+                    * (1.0 - wetness * 0.58);
+                finish.metallic = _Metal * (1.0 - corrosion * 0.84);
+                finish.smoothness = saturate(1.0 - _Roughness + wetness * 0.63 - corrosion * _Metal * 0.27);
+                finish.occlusion = 1.0 - formwork * 0.32;
+
+                UNITY_BRANCH
+                if (_Fabric > 0.001)
+                {
+                    float2 weave = float2((world.x + world.z) * 157.0, world.y * 213.0);
+                    half detail = 1.0 - smoothstep(0.55, 2.8, length(fwidth(weave)));
+                    half yarn = sin(weave.x) * sin(weave.y) * (_Fabric * detail);
+                    finish.height += yarn * 0.00072;
+                    finish.albedo *= 1.0 + yarn * 0.17;
+                }
+
+                return finish;
+            }
+
+            MaterialFinish ReadWaterFinish(float3 world)
+            {
+                float2 p = world.xz;
+                float age = _Time.y;
+                float2 drift = p * 0.34 + float2(0.013, -0.024) * age;
+                half4 slow = SAMPLE_TEXTURE2D(_SurfaceField, sampler_SurfaceField, drift);
+                float2 counter = mul(float2x2(0.6, -0.8, 0.8, 0.6), p) * 0.76;
+                half4 ripple = SAMPLE_TEXTURE2D(_SurfaceField, sampler_SurfaceField,
+                    counter + float2(-0.027, 0.015) * age);
+                float2 phase = float2(dot(p, float2(13.1, 7.4)), dot(p, float2(-22.2, 15.1)));
+                float2 resolved = 1.0 - smoothstep(0.45, 2.7, fwidth(phase));
+                float2 wave = sin(phase + float2(1.8, -1.3) * age + float2(slow.a, ripple.a) * 4.2);
+
+                MaterialFinish finish;
+                finish.albedo = _BaseColor.rgb * (0.62 + 0.16 * slow.r + 0.10 * ripple.a);
+                finish.height = dot(wave * resolved, float2(0.00067, 0.00025)) * (0.5 + 0.8 * slow.r)
+                    + (ripple.a - 0.5) * 0.0014;
+                finish.metallic = 0;
+                finish.smoothness = 0.91 + 0.06 * slow.r;
+                finish.occlusion = 1;
+                return finish;
+            }
+
+            MaterialFinish ReadFinish(float3 world, half3 normal)
+            {
+                UNITY_BRANCH
+                if (_Water >= 1.0)
+                {
+                    return ReadWaterFinish(world);
+                }
+
+                MaterialFinish finish = ReadSolidFinish(world, normal);
+                UNITY_BRANCH
+                if (_Water > 0.0)
+                {
+                    MaterialFinish water = ReadWaterFinish(world);
+                    finish.albedo = lerp(finish.albedo, water.albedo, _Water);
+                    finish.metallic = lerp(finish.metallic, water.metallic, _Water);
+                    finish.smoothness = lerp(finish.smoothness, water.smoothness, _Water);
+                    finish.occlusion = lerp(finish.occlusion, water.occlusion, _Water);
+                    finish.height = lerp(finish.height, water.height, _Water);
+                }
+
+                return finish;
             }
 
             float3 Bump(float3 world, float3 normal, float height)
@@ -107,6 +216,9 @@ Shader "Dead Bay/Station Surface"
                 output.positionWS = position.positionWS;
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
                 output.fogFactor = ComputeFogFactor(position.positionCS.z);
+                #if defined(_ADDITIONAL_LIGHTS_VERTEX)
+                    output.vertexLighting = VertexLighting(output.positionWS, output.normalWS);
+                #endif
                 return output;
             }
 
@@ -116,41 +228,15 @@ Shader "Dead Bay/Station Surface"
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
                 float3 world = input.positionWS;
                 float3 normal = normalize(input.normalWS);
-                float3 p = world * _Scale;
-                float broad = Noise(p * 0.29);
-                float footprint = max(length(ddx(p)), length(ddy(p)));
-                float microDetail = 1.0 - smoothstep(0.015, 0.12, footprint);
-                float pores = lerp(0.5, Noise(p * 25.0), microDetail);
-                float grain = Noise(p * 4.7);
-                float streak = Noise(p * float3(4.0, 0.18, 4.0) + broad);
-                float seamDist = abs(frac((world.y + 0.065) / 0.72) - 0.5);
-                float seam = smoothstep(0.486, 0.499, seamDist) * (1.0 - abs(normal.y)) * (1.0 - _Metal);
-                float settling = 0.4 * (1.0 - smoothstep(0.0, 2.1, world.y));
-                float humidity = smoothstep(0.45, 0.85, broad * 0.5 + streak * 0.28 + settling + _Wetness * 0.56);
-                float rust = smoothstep(0.45, 0.82, broad * 0.55 + streak * 0.47 + pores * 0.16);
-                float weathering = lerp(saturate(0.27 * streak + 0.2 * broad), rust, _Metal);
-                half3 albedo = lerp(_BaseColor.rgb, _StainColor.rgb, weathering);
-                albedo *= (0.67 + 0.46 * broad + 0.10 * pores - 0.22 * seam) * (1.0 - 0.48 * humidity);
-                float height = (pores * 0.0014 + grain * 0.0023 - seam * 0.0025) * (1.0 - humidity * 0.75);
-                float yarn = sin((world.x + world.z) * 157.0) * sin(world.y * 213.0);
-                float woven = _Fabric * microDetail * yarn;
-                height += woven * 0.00072;
-                albedo *= 1.0 + woven * 0.17;
-                float turbulence = Noise(float3(world.xz * 3.1, _Time.y * 0.29));
-                float wave = sin(dot(world.xz, float2(13.1, 7.4)) + _Time.y * 1.8 + turbulence * 6.7);
-                wave *= 0.19 + broad * 0.69;
-                wave += 0.22 * sin(dot(world.xz, float2(-26.3, 19.1)) - _Time.y * 1.3 + grain * 4.8);
-                wave += 0.44 * Noise(float3(world.xz * 8.6, _Time.y * 0.51));
-                height = lerp(height, 0.00125 * wave, _Water);
-                normal = Bump(world, normal, height);
+                MaterialFinish finish = ReadFinish(world, normal);
+                normal = Bump(world, normal, finish.height);
 
                 SurfaceData surface = (SurfaceData)0;
-                surface.albedo = lerp(albedo, _BaseColor.rgb * (0.69 + 0.12 * broad), _Water);
-                surface.metallic = _Metal * (1.0 - rust * 0.84) * (1.0 - _Water);
-                surface.smoothness = lerp(1.0 - _Roughness + humidity * 0.59, 0.93, _Water);
-                surface.smoothness = saturate(surface.smoothness - rust * _Metal * 0.24);
+                surface.albedo = finish.albedo;
+                surface.metallic = finish.metallic;
+                surface.smoothness = finish.smoothness;
                 surface.normalTS = half3(0, 0, 1);
-                surface.occlusion = 1.0 - seam * 0.29;
+                surface.occlusion = finish.occlusion;
                 surface.alpha = 1;
 
                 InputData lighting = (InputData)0;
@@ -160,16 +246,22 @@ Shader "Dead Bay/Station Surface"
                 lighting.viewDirectionWS = GetWorldSpaceNormalizeViewDir(world);
                 lighting.shadowCoord = TransformWorldToShadowCoord(world);
                 lighting.fogCoord = input.fogFactor;
-                lighting.vertexLighting = VertexLighting(world, normal);
+                #if defined(_ADDITIONAL_LIGHTS_VERTEX)
+                    lighting.vertexLighting = input.vertexLighting;
+                #endif
                 lighting.bakedGI = SampleSH(normal);
                 lighting.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionCS);
                 lighting.shadowMask = half4(1, 1, 1, 1);
 
                 half4 color = UniversalFragmentPBR(lighting, surface);
-                half3 fabricCeiling = 0.045 + albedo * 1.7;
+                half3 fabricCeiling = 0.045 + finish.albedo * 1.7;
                 color.rgb = lerp(color.rgb, min(color.rgb, fabricCeiling), _Fabric);
-                half fresnel = Pow4(1.0 - saturate(dot(normal, lighting.viewDirectionWS)));
-                color.rgb += _Water * fresnel * half3(0.035, 0.058, 0.060);
+                UNITY_BRANCH
+                if (_Water > 0.0)
+                {
+                    half fresnel = Pow4(1.0 - saturate(dot(normal, lighting.viewDirectionWS)));
+                    color.rgb += _Water * fresnel * half3(0.037, 0.060, 0.069);
+                }
                 return half4(MixFog(color.rgb, input.fogFactor), 1);
             }
             ENDHLSL
