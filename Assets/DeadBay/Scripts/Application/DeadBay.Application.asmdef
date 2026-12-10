@@ -1,0 +1,6 @@
+{
+  "name": "DeadBay.Application",
+  "rootNamespace": "DeadBay.Application",
+  "references": ["DeadBay.Domain"],
+  "noEngineReferences": true
+}

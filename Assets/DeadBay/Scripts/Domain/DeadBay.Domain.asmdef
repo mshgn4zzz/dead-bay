@@ -1,0 +1,5 @@
+{
+  "name": "DeadBay.Domain",
+  "rootNamespace": "DeadBay.Domain",
+  "noEngineReferences": true
+}
