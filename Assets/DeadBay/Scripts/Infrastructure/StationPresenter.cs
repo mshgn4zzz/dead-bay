@@ -241,6 +241,9 @@ namespace DeadBay.Infrastructure
                 case DeviceKind.Pump:
                     isAccepted = _run.TryStartPump(device.Hall);
                     break;
+                case DeviceKind.Valve:
+                    isAccepted = _run.TryConfirmValve(device.Hall, device.Order);
+                    break;
                 case DeviceKind.Relay:
                     isAccepted = _run.TryCompleteHall(device.Hall);
                     if (isAccepted)
@@ -332,6 +335,10 @@ namespace DeadBay.Infrastructure
                 {
                     isOn = _activeDevice == device;
                 }
+                else if (device.Kind == DeviceKind.Valve)
+                {
+                    isOn = device.Order < _run.GetValveProgress(device.Hall);
+                }
                 else
                 {
                     isOn = _run.IsHallComplete(device.Hall);
@@ -370,17 +377,7 @@ namespace DeadBay.Infrastructure
         private void UpdateHud()
         {
             int hall = _run.CurrentHall;
-            string objective = "Запустите насос";
-            if (_run.HasPumpRun(hall))
-            {
-                objective = "Подтвердите контур на выходе";
-            }
-
-            if (_run.IsHallComplete(StationRun.HallCount - 1))
-            {
-                objective = "Передайте аварийный сигнал";
-            }
-
+            string objective = GetObjective(hall);
             float pump = 0f;
             int playerHall = GetHall(_player.Position);
             if (_run.IsPumpMasking(playerHall))
@@ -389,6 +386,30 @@ namespace DeadBay.Infrastructure
             }
 
             _hud.Refresh(new HudFrame(_screen, hall + 1, objective, GetPrompt(), _noise, pump, _player.IsLanternOn));
+        }
+
+        private string GetObjective(int hall)
+        {
+            if (_run.IsHallComplete(StationRun.HallCount - 1))
+            {
+                return "Передайте аварийный сигнал";
+            }
+
+            if (_run.HasPumpRun(hall) == false)
+            {
+                return "Запустите насос";
+            }
+
+            int valve = _run.GetValveProgress(hall);
+            foreach (StationDevice device in _devices)
+            {
+                if (device.Kind == DeviceKind.Valve && device.Hall == hall && device.Order == valve)
+                {
+                    return device.Title;
+                }
+            }
+
+            return "Подтвердите контур на выходе";
         }
 
         private string GetPrompt()
@@ -416,23 +437,30 @@ namespace DeadBay.Infrastructure
 
             if (_nearby.Kind == DeviceKind.Relay)
             {
-                if (_run.HasPumpRun(hall))
+                if (_run.CanCompleteHall(hall))
                 {
                     return "Подтвердить контур";
                 }
 
-                return "Сначала запустите насос";
+                return string.Empty;
             }
 
-            switch (_run.GetPumpPhase(hall))
+            if (_nearby.Kind == DeviceKind.Valve)
             {
-                case PumpPhase.Idle:
-                    return "Запустить насос";
-                case PumpPhase.Cooldown:
-                    return "Насос остывает";
-                default:
-                    return string.Empty;
+                if (_run.HasPumpRun(hall) && _nearby.Order == _run.GetValveProgress(hall))
+                {
+                    return "Открыть задвижку";
+                }
+
+                return string.Empty;
             }
+
+            if (_run.GetPumpPhase(hall) == PumpPhase.Idle)
+            {
+                return "Запустить насос";
+            }
+
+            return string.Empty;
         }
     }
 }

@@ -114,6 +114,7 @@ namespace DeadBay.Infrastructure
             switch (kind)
             {
                 case DeviceKind.Pump:
+                case DeviceKind.Valve:
                     clip = _lever;
                     break;
                 case DeviceKind.Relay:

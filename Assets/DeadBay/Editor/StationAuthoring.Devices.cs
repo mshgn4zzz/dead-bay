@@ -28,7 +28,7 @@ namespace DeadBay.Editor
                 new Vector3(0.75f, 1.04f, 0.43f), _paint, StationNavigation.SolidLayer);
             Box("Cabinet pedestal", cabinet, new Vector3(0f, 0.37f, 0.14f),
                 new Vector3(0.41f, 0.73f, 0.38f), _steel, StationNavigation.SolidLayer);
-            Box("Trim", cabinet, new Vector3(0f, 1.53f, -0.10f), new Vector3(0.7f, 0.22f, 0.052f), _steel);
+            Box("Trim", cabinet, new Vector3(0f, 1.53f, -0.10f), new Vector3(0.7f, 0.22f, 0.052f), _cable);
             Label("НАСОС " + number, cabinet, new Vector3(0f, 1.535f, -0.132f), 0.040f, ReadColor("eed4a2"));
             Transform grip = BuildHandle(cabinet, new Vector3(0f, 1.30f, -0.30f));
             Light signal = BuildSignal(cabinet, "P" + number + " Signal Lamp",

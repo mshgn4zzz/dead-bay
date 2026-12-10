@@ -7,7 +7,7 @@ Material:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: Lettering - c8d4c9367370
+  m_Name: Lettering - d3344c2dd57e
   m_Shader: {fileID: 4800000, guid: d0d753fa5bcd87fad9ea6409169001d0, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
@@ -24,7 +24,7 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _MainTex:
-        m_Texture: {fileID: 2800000, guid: 77a6d4abb77583258a95e759bd28c3ec, type: 3}
+        m_Texture: {fileID: 2800000, guid: cdc96faeba6ad59e4b60a2f118af4ae9, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []

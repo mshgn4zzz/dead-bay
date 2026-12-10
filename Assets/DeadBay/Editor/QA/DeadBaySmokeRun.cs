@@ -65,12 +65,13 @@ namespace DeadBay.Editor.QA
             return light;
         }
 
-        private static StationDevice FindDevice(DeviceKind kind, int hall)
+        private static StationDevice FindDevice(DeviceKind kind, int hall, int order = 0)
         {
             StationDevice[] devices = Object.FindObjectsByType<StationDevice>();
             foreach (StationDevice device in devices)
             {
-                if (device.Kind == kind && (kind == DeviceKind.Transmitter || device.Hall == hall))
+                bool isMatch = device.Kind == kind && (kind == DeviceKind.Transmitter || device.Hall == hall);
+                if (isMatch && (kind != DeviceKind.Valve || device.Order == order))
                 {
                     return device;
                 }
@@ -85,6 +86,11 @@ namespace DeadBay.Editor.QA
             if (device.Kind == DeviceKind.Pump && device.Hall > 0)
             {
                 offset = new Vector3(1.75f, 0f, -1.15f);
+            }
+
+            if (device.Kind == DeviceKind.Valve)
+            {
+                offset = Vector3.left * (Mathf.Sign(device.Contact.x) * DeviceApproach);
             }
 
             Vector3 position = device.Contact + offset;
@@ -222,7 +228,8 @@ namespace DeadBay.Editor.QA
             Ensure(GetHorizontalDistance(spawn, player.Position) < 0.1f, "Restart did not restore the player spawn.");
             for (int hall = 0; hall < StationRun.HallCount; hall++)
             {
-                Ensure(run.IsHallComplete(hall) == false && run.GetPumpPhase(hall) == PumpPhase.Idle,
+                Ensure(run.IsHallComplete(hall) == false && run.GetPumpPhase(hall) == PumpPhase.Idle
+                    && run.GetValveProgress(hall) == 0,
                     $"Restart left hall {hall + 1} in a modified state.");
             }
 
@@ -361,6 +368,7 @@ namespace DeadBay.Editor.QA
                 SetApproach(player, pump);
                 yield return WaitFrames(3);
                 yield return ExercisePump(camera, run, hall);
+                yield return ExerciseValves(camera, player, run, hall);
 
                 SetApproach(player, relay);
                 yield return WaitFrames(3);
@@ -381,6 +389,29 @@ namespace DeadBay.Editor.QA
             Ensure(pumpSource.isPlaying == false, "The masking loop kept running under the completion screen.");
             yield return WaitFrames(60);
             Capture(camera, "08-transmitted");
+        }
+
+        private IEnumerator ExerciseValves(Camera camera, FieldPlayer player, StationRun run, int hall)
+        {
+            StationDevice wrongValve = FindDevice(DeviceKind.Valve, hall, 1);
+            SetApproach(player, wrongValve);
+            yield return WaitFrames(4);
+            yield return Press(Key.E);
+            Ensure(run.GetValveProgress(hall) == 0, $"Hall {hall + 1} accepted a valve out of sequence.");
+
+            for (int order = 0; order < run.GetValveRequirement(hall); order++)
+            {
+                StationDevice valve = FindDevice(DeviceKind.Valve, hall, order);
+                SetApproach(player, valve);
+                yield return WaitFrames(4);
+                yield return Press(Key.E);
+                yield return WaitFrames(AnimationFrames);
+                Ensure(run.GetValveProgress(hall) == order + 1, $"Valve {order + 1} did not open in hall {hall + 1}.");
+                if (hall == 1 && order == 0)
+                {
+                    Capture(camera, "10-valve");
+                }
+            }
         }
 
         private IEnumerator ExercisePump(Camera camera, StationRun run, int hall)

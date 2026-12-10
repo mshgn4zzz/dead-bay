@@ -98,7 +98,7 @@ namespace DeadBay.Editor
                 new Vector3(-13f, -22f, 9f), _vapor);
             BuildLeak(carriage, new Vector3(-0.2f, 3.65f, -0.36f), 3.10f, 14f);
             BuildMaintenanceBoard(root, new Vector3(-5.3f, 2.48f, 0.22f), "ОТСТОЙНИК",
-                "ПО ПЛИТАМ — БЕСШУМНО");
+                "ПО БЕТОНУ ТИШЕ");
         }
 
         private void BuildDischargeHeaders(Transform root)

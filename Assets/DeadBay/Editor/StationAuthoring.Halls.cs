@@ -31,6 +31,7 @@ namespace DeadBay.Editor
             BuildRelay(root, hall, number, exit);
             BuildGalleryRoutes(root, hall);
             BuildHallServices(root, hall);
+            BuildValveRoute(root, hall);
             BuildIdentifyingProps(root, hall);
             BuildConnector(root, hall);
         }

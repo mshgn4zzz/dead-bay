@@ -181,7 +181,7 @@ namespace DeadBay.Editor
             eye.gameObject.AddComponent<AudioListener>();
 
             Light lantern = AddLight("Field Lantern", eye, new Vector3(0.10f, -0.02f, 0.04f),
-                ReadColor("eaddc1"), 11.6f, 21f);
+                ReadColor("eaddc1"), 8.6f, 21f);
             lantern.type = LightType.Spot;
             lantern.spotAngle = 63f;
             lantern.innerSpotAngle = 36f;

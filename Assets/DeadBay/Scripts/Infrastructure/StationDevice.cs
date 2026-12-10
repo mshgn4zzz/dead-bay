@@ -9,6 +9,8 @@ namespace DeadBay.Infrastructure
 
         [SerializeField] private DeviceKind _kind;
         [SerializeField] private int _hall;
+        [SerializeField] private int _order;
+        [SerializeField] private string _title;
         [SerializeField] private Transform _handle;
         [SerializeField] private Light _signal;
         [SerializeField] private Renderer _lens;
@@ -28,6 +30,8 @@ namespace DeadBay.Infrastructure
 
         public DeviceKind Kind => _kind;
         public int Hall => _hall;
+        public int Order => _order;
+        public string Title => _title;
         public Vector3 Contact => _handle.position;
 
         private void Awake()
@@ -46,10 +50,12 @@ namespace DeadBay.Infrastructure
         }
 
         public void SetUp(DeviceKind kind, int hall, Transform handle, Light signal, Renderer lens,
-            Transform motor, Transform door, AudioSource source)
+            Transform motor, Transform door, AudioSource source, int order = 0, string title = null)
         {
             _kind = kind;
             _hall = hall;
+            _order = order;
+            _title = title;
             _handle = handle;
             _signal = signal;
             _lens = lens;
@@ -95,8 +101,15 @@ namespace DeadBay.Infrastructure
             _turn = Mathf.MoveTowards(_turn, turn, deltaTime * 3.1f);
             _signalLevel = Mathf.MoveTowards(_signalLevel, brightness, deltaTime * 5f);
             _rumble = Mathf.MoveTowards(_rumble, rumble, deltaTime * 1.7f);
-            _handle.localRotation = _handleRest * Quaternion.Euler(-54f * Mathf.SmoothStep(0f, 1f, _turn), 0f, 0f);
-            _signal.intensity = _signalLevel * 0.26f;
+            float travel = Mathf.SmoothStep(0f, 1f, _turn);
+            Vector3 rotation = new(-54f * travel, 0f, 0f);
+            if (_kind == DeviceKind.Valve)
+            {
+                rotation = new Vector3(0f, 0f, -125f * travel);
+            }
+
+            _handle.localRotation = _handleRest * Quaternion.Euler(rotation);
+            _signal.intensity = _signalLevel * 0.13f;
             _lensProperties.SetColor(EmissionName, _signal.color.linear * (_signalLevel * 4.8f));
             _lens.SetPropertyBlock(_lensProperties);
             AnimateMotor();

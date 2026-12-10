@@ -389,6 +389,9 @@ namespace DeadBay.Editor
             spot.innerSpotAngle = 87f;
             spot.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
             spot.shadows = LightShadows.Soft;
+            SerializedObject spotSettings = new(spot.GetUniversalAdditionalLightData());
+            spotSettings.FindProperty("m_AdditionalLightsShadowResolutionTier").intValue = 0;
+            spotSettings.ApplyModifiedPropertiesWithoutUndo();
             AddLight("Warm bounce", cradle, new Vector3(0f, -0.30f, 0f), color, 2.3f, 5.8f);
         }
 

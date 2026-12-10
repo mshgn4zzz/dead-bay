@@ -4,6 +4,7 @@ namespace DeadBay.Infrastructure
     {
         Pump,
         Relay,
+        Valve,
         Transmitter
     }
 }
