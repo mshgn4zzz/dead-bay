@@ -234,8 +234,13 @@ namespace DeadBay.Editor
         {
             Transform handRig = Group("Interaction Arm", eye, Vector3.zero);
             PoseableSleeve sleeve = handRig.gameObject.AddComponent<PoseableSleeve>();
-            Transform forearm = PlacePrimitive("Oilskin forearm", PrimitiveType.Capsule,
-                handRig, Vector3.zero, Vector3.one, _cloth);
+            Transform forearm = Group("Oilskin forearm", handRig, Vector3.zero);
+            AddSkin("Operator sleeve", forearm,
+                new[] { Vector3.down, Vector3.down * 0.63f, Vector3.down * 0.18f,
+                    Vector3.up * 0.32f, Vector3.up * 0.71f, Vector3.up * 0.97f },
+                new[] { new Vector2(0.55f, 0.56f), new Vector2(0.53f, 0.54f), new Vector2(0.52f, 0.46f),
+                    new Vector2(0.435f, 0.45f), new Vector2(0.34f, 0.37f), new Vector2(0.32f, 0.36f) }, _cloth);
+            Pipe("Cuff reinforcement", forearm, Vector3.up * 0.79f, Vector3.up * 0.99f, 0.37f, _cable);
             Transform glove = Group("Work glove", handRig, Vector3.zero);
             Sculpt("Padded back", glove, Vector3.zero, new Vector3(0.119f, 0.058f, 0.125f),
                 Vector3.zero, _cloth);
@@ -251,8 +256,8 @@ namespace DeadBay.Editor
                     new Vector3(0.024f, 0.025f, 0.038f), new Vector3(-42f, 0f, 0f), _cloth);
             }
 
-            Sculpt("Thumb", glove, new Vector3(-0.066f, -0.016f, 0.018f),
-                new Vector3(0.034f, 0.034f, 0.076f), new Vector3(-16f, -32f, 0f), _cloth);
+            Sculpt("Thumb", glove, new Vector3(0.066f, -0.016f, 0.018f),
+                new Vector3(0.034f, 0.034f, 0.076f), new Vector3(-16f, 32f, 0f), _cloth);
             DisableGearShadows(handRig);
             sleeve.SetUp(forearm, glove, eye);
             handRig.gameObject.SetActive(false);

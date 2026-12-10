@@ -182,7 +182,8 @@ namespace DeadBay.Editor
             _danger = MakeSurface("Markings / Ochre", "bc914c", "634e30", 0.17f, 0.25f, 0.65f);
             _water = MakeSurface("Water / Drainage", "353e3c", "27312d", 0f, 1f, 0.08f);
             _water.SetFloat("_Water", 1f);
-            _cloth = MakeSurface("Cloth / Oilskin", "555642", "303727", 0f, 0.22f, 0.91f);
+            _cloth = MakeSurface("Cloth / Oilskin", "42483e", "35342d", 0f, 0.05f, 0.97f);
+            _cloth.SetFloat("_Fabric", 1f);
             _condensation = UpdateMaterial("Water - Pipe Condensation", "Dead Bay/Condensation");
             _flesh = MakeSurface("Creature / Saturated Tissue", "555953", "584238", 0f, 0.7f, 0.79f);
             _bright = MakeEmitter("Luminaire / Sodium", "f9be70", 3.2f);

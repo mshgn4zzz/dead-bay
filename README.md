@@ -32,7 +32,7 @@
 
 | Насос в режиме маскировки | Контур отстойника |
 | --- | --- |
-| ![Свет насосного шкафа и решётка](Docs/Images/pump-window.jpg) | ![Маховик задвижки отстойника](Docs/Images/valve-wheel.jpg) |
+| ![Включение насоса, анимация руки и сигнальной лампы](Docs/Images/pump-window.gif) | ![Маховик задвижки отстойника](Docs/Images/valve-wheel.jpg) |
 
 ![Мокрый проход под напорными трубами](Docs/Images/discharge-gallery.jpg)
 

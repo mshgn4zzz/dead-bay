@@ -9,6 +9,7 @@ Shader "Dead Bay/Station Surface"
         _Roughness ("Roughness", Range(0, 1)) = 0.74
         _Scale ("Aggregate Scale", Float) = 2
         _Water ("Standing Water", Range(0, 1)) = 0
+        _Fabric ("Fabric Weave", Range(0, 1)) = 0
     }
 
     SubShader
@@ -44,6 +45,7 @@ Shader "Dead Bay/Station Surface"
                 half _Roughness;
                 float _Scale;
                 half _Water;
+                half _Fabric;
             CBUFFER_END
 
             struct Attributes
@@ -130,6 +132,10 @@ Shader "Dead Bay/Station Surface"
                 half3 albedo = lerp(_BaseColor.rgb, _StainColor.rgb, weathering);
                 albedo *= (0.67 + 0.46 * broad + 0.10 * pores - 0.22 * seam) * (1.0 - 0.48 * humidity);
                 float height = (pores * 0.0014 + grain * 0.0023 - seam * 0.0025) * (1.0 - humidity * 0.75);
+                float yarn = sin((world.x + world.z) * 157.0) * sin(world.y * 213.0);
+                float woven = _Fabric * microDetail * yarn;
+                height += woven * 0.00072;
+                albedo *= 1.0 + woven * 0.17;
                 float turbulence = Noise(float3(world.xz * 3.1, _Time.y * 0.29));
                 float wave = sin(dot(world.xz, float2(13.1, 7.4)) + _Time.y * 1.8 + turbulence * 6.7);
                 wave *= 0.19 + broad * 0.69;
@@ -160,6 +166,8 @@ Shader "Dead Bay/Station Surface"
                 lighting.shadowMask = half4(1, 1, 1, 1);
 
                 half4 color = UniversalFragmentPBR(lighting, surface);
+                half3 fabricCeiling = 0.045 + albedo * 1.7;
+                color.rgb = lerp(color.rgb, min(color.rgb, fabricCeiling), _Fabric);
                 half fresnel = Pow4(1.0 - saturate(dot(normal, lighting.viewDirectionWS)));
                 color.rgb += _Water * fresnel * half3(0.035, 0.058, 0.060);
                 return half4(MixFog(color.rgb, input.fogFactor), 1);

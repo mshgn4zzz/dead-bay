@@ -25,6 +25,7 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
+    - _Fabric: 0
     - _Metal: 0
     - _Roughness: 0.68
     - _Scale: 2
